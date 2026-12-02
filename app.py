@@ -48,11 +48,21 @@ def add_post_for_user(username, post):
 
 # Function to delete a user
 def delete_user(username):
-    pass
+    conn.execute("DELETE FROM users WHERE json_extract(data, '$.username') = ?", (username,))
+    return True
 
 # Function to delete a specific post for a user, post_index is the array index of the post
 def delete_post_from_user(username, post_index):
-    pass
+     row = conn.execute("SELECT data FROM users WHERE json_extract(data, '$.username') = ?", (username,)).fetchone()
+     if row:
+         user_data = json.loads(row[0])
+         if 0 <= post_index < len(user_data["posts"]):
+             user_data["posts"].pop(post_index)
+             conn.execute("UPDATE users SET data = ? WHERE json_extract(data, '$.username') = ?", 
+                         (json.dumps(user_data), username))
+             return True
+     return False
+    
 
 # Function to search posts by a keyword and return users with the provided keyword in
 # any of their posts.
@@ -62,7 +72,18 @@ def delete_post_from_user(username, post_index):
 #   [ {"username": "alice", "posts": ["Hello world!", "SQLite is great!", "Storing Python dicts as text!"]},
 #     {"username": "bob", "posts": ["My first post", "Learning SQL today"]} ]
 def search_posts_by_keyword(keyword):
-    pass
+    rows = conn.execute("SELECT data FROM users").fetchall()
+    results = []
+
+    for row in rows:
+        user_data = json.loads(row[0])
+
+        for post in user_data["posts"]:
+            if keyword.lower() in post.lower():
+                results.append(user_data)
+                break
+
+    return results
 
 # CLI Functionality
 def main():
@@ -104,6 +125,20 @@ def main():
                 print("Post successfully added")
             else:
                 print("Error adding post")
+        elif choice == "5":
+            username = input("Enter username to delete: ")
+            delete_user(username)
+            print("User successfully deleted")
+        elif choice == "6":
+            username = input("Enter username: ")
+            post_index = int(input("Enter post index to delete: "))
+            if delete_post_from_user(username, post_index):
+                print("Post successfully deleted")
+            else:
+                print("Error deleting post")
+        elif choice == "7":
+            keyword = input("Enter keyword to search: ")
+            print(search_posts_by_keyword(keyword))
 
         elif choice == "8":
             print()
@@ -118,3 +153,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
